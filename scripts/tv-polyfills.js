@@ -39,3 +39,47 @@ if (!Array.prototype.at) {
 if (typeof globalThis === "undefined") {
   window.globalThis = window;
 }
+// Intl.RelativeTimeFormat (Chrome 71): i18n.js formats "N <unit> ago" timestamps with it
+// (numeric:"always", the app's only style). A small fallback for the old TV engines: Russian
+// and English forms, every other locale gets the English ones.
+if (!Intl.RelativeTimeFormat) {
+  var RU_PL = {
+    year: ["год", "года", "лет"],
+    month: ["месяц", "месяца", "месяцев"],
+    week: ["неделю", "недели", "недель"],
+    day: ["день", "дня", "дней"],
+    hour: ["час", "часа", "часов"],
+    minute: ["минуту", "минуты", "минут"],
+    second: ["секунду", "секунды", "секунд"],
+  };
+  var EN_PL = {
+    year: ["year", "years"], month: ["month", "months"], week: ["week", "weeks"],
+    day: ["day", "days"], hour: ["hour", "hours"], minute: ["minute", "minutes"],
+    second: ["second", "seconds"],
+  };
+  function ruPlural(n, forms) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return forms[0];
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return forms[1];
+    return forms[2];
+  }
+  function Relformat(locales, options) {
+    var loc = "";
+    try { loc = String(Array.isArray(locales) ? locales[0] : locales) || ""; } catch (e) { }
+    this._ru = /^ru/i.test(loc);
+  }
+  Relformat.prototype.format = function (value, unit) {
+    var n = Math.abs(Math.trunc(value) || 0);
+    var past = value < 0;
+    if (this._ru && RU_PL[unit]) {
+      var w = ruPlural(n, RU_PL[unit]);
+      return past ? n + " " + w + " назад" : "через " + n + " " + w;
+    }
+    if (EN_PL[unit]) {
+      var e = n === 1 ? EN_PL[unit][0] : EN_PL[unit][1];
+      return past ? n + " " + e + " ago" : "in " + n + " " + e;
+    }
+    return past ? n + " " + unit + " ago" : "in " + n + " " + unit;
+  };
+  Intl.RelativeTimeFormat = Relformat;
+}

@@ -83,6 +83,8 @@ and generates the TV page variants (`index-tv.html`, `auth-tv.html`) that Caddy 
 agents. The source files are not modified and normal browsers keep getting the originals.
 
 Run the script again after pulling upstream changes to `web/` - the TV build follows the sources.
+The build can be checked without a TV: `node scripts/tv-selftest.mjs` simulates the old engine's
+missing APIs and loads the sign-in chain the way the TV does.
 Known limits: some CSS can render imperfectly on Chromium 69 (the app's own `legacy.js` covers
 the main gaps); once signed in, the app reports its own errors to the server log
 (`docker compose logs tubehaus`). A boot failure of the TV sign-in page shows as a yellow bar on

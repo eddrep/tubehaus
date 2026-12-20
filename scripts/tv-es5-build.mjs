@@ -120,14 +120,35 @@ function walkJs(dir, out) {
 const built = walkJs(OUT, []);
 const es2020 = /\?\.[a-zA-Z_$\[\w]|\?\?|(\|\||&&|\?\?)=/;
 const left = built.filter((p) => es2020.test(fs.readFileSync(p, "utf8")));
-// b) built-ins the app might grow into using that Chromium 69 lacks and the polyfills do not cover
-// (Array.at and globalThis are shimmed in scripts/tv-polyfills.js, so they are not listed here)
-const MODERN = ["replaceAll", "matchAll", "structuredClone", "findLast", "findLastIndex", "toSorted", "toReversed", "toSpliced", "Promise.any", "withResolvers", "Object.groupBy", "Map.groupBy", "Array.fromAsync"];
+// b) APIs Chromium 69 lacks: warn when the build references one that the polyfills do not cover
+// (Intl.DisplayNames is only used inside a try/catch in player.js, so it is noted, not fatal)
+const MISSING_69 = [
+  // [API, grep probe, covered by scripts/tv-polyfills.js?]
+  ["Intl.RelativeTimeFormat", "Intl.RelativeTimeFormat", true],
+  ["Array.prototype.at", ".at(", true],
+  ["globalThis", "globalThis", true],
+  ["Object.hasOwn", "Object.hasOwn", true],
+  ["Object.fromEntries", "Object.fromEntries", true],
+  ["Promise.allSettled", "Promise.allSettled", true],
+  ["Intl.DisplayNames", "Intl.DisplayNames", false],
+  ["Intl.PluralRules", "Intl.PluralRules", false],
+  ["Intl.getCanonicalLocales", "Intl.getCanonicalLocales", false],
+  ["queueMicrotask", "queueMicrotask", false],
+  ["structuredClone", "structuredClone", false],
+  ["WeakRef", "WeakRef", false],
+  ["String.prototype.replaceAll", ".replaceAll(", false],
+  ["String.prototype.matchAll", ".matchAll(", false],
+  ["Array.prototype.findLast", ".findLast(", false],
+  ["Array.prototype.toSorted", ".toSorted(", false],
+  ["Promise.any", "Promise.any", false],
+  ["Object.groupBy", "Object.groupBy", false],
+];
 const srcFiles = walkJs(path.join(root, "web", "y"), []).filter((p) => !p.includes(path.join("y-es5")));
 const warnBuiltins = [];
-for (const b of MODERN) {
-  const hit = srcFiles.filter((p) => fs.readFileSync(p, "utf8").includes(b));
-  if (hit.length) warnBuiltins.push(`${b} (${hit.length} source files)`);
+for (const [api, probe, covered] of MISSING_69) {
+  if (covered) continue;
+  const hit = srcFiles.filter((p) => fs.readFileSync(p, "utf8").includes(probe));
+  if (hit.length) warnBuiltins.push(`${api} (${hit.length} source files)`);
 }
 // c) every built file parses as an ES module
 const bad = [];
