@@ -174,20 +174,22 @@ if (tvIp) {
     fail(`could not connect to the TV at ${tvIp}` + (cOut ? `:\n${cOut}` : ""), hint);
   }
   console.log(`connected to the TV at ${tvIp}`);
+  // sdb install really installs on some devices, but on Samsung TVs it only pushes the file:
+  // require a real install confirmation in its output, otherwise fall back to tizen install
   const i = spawnSync(sdb, ["install", wgt], { encoding: "utf8", timeout: 180000 });
   const iOut = ((i.stdout || "") + (i.stderr || "")).trim();
-  const ok = !i.error && i.status === 0 && !/error|fail/i.test(iOut);
-  if (!ok) {
+  const sdbInstalled = !i.error && i.status === 0 && !/error|fail/i.test(iOut) && /installed|install completed/i.test(iOut);
+  if (!sdbInstalled) {
     // fallback: tizen install on the serial sdb sees
     const d = spawnSync(sdb, ["devices"], { encoding: "utf8", timeout: 15000 });
     const serial = ((d.stdout || "").split("\n").slice(1).map((l) => l.trim().split(/\s+/)[0]).find((s) => s)) || "";
     const t = serial ? spawnSync(tizen, ["install", "-n", wgt, "-s", serial], { encoding: "utf8", timeout: 180000 }) : null;
     const tOut = t ? ((t.stdout || "") + (t.stderr || "")).trim() : "";
-    if (!t || t.error || t.status !== 0 || /error|fail/i.test(tOut)) {
-      fail(`installing on the TV failed (sdb: ${iOut || i.error || "exit " + i.status})` +
+    if (!t || t.error || t.status !== 0 || !/successfully installed/i.test(tOut)) {
+      fail(`installing on the TV failed (sdb install: ${iOut || i.error || "exit " + i.status})` +
         (t ? `, tizen install: ${tOut}` : ", and sdb shows no device for tizen install"), hint);
     }
-    console.log("installed with tizen install (sdb install did not work)");
+    console.log("installed with tizen install (sdb install only pushes on this TV)");
   } else {
     console.log("installed on the TV");
   }
