@@ -68,6 +68,27 @@ If the TV refuses the connection: it must be on and in developer mode (it lapses
 again), and the pairing dialog on the TV must be confirmed. If your server's IP changes, run the
 script again with the new address (or keep the IP fixed in your router).
 
+## Old Samsung TVs (Tizen 5.5: Chromium 69 webviews)
+
+The web app's code needs Chromium 80+ (the `?.` / `??` syntax); the old TV webviews (Tizen 5.5,
+e.g. the UE55TU8000) cannot parse it - the pages render, yet no script runs, so such a TV gets
+no further than opening the server. For those TVs the repo builds a transpiled copy:
+
+    node scripts/tv-es5-build.mjs
+
+The script installs its Babel toolchain into `.tv-build/` on the first run, transpiles `web/y/`
+into `web/y-es5/` for Chromium 69, adds guarded polyfills for the built-ins Chromium 69 lacks
+(`Object.hasOwn`, `Object.fromEntries`, `Promise.allSettled`, `Array.prototype.at`, `globalThis`)
+and generates the TV page variants (`index-tv.html`, `auth-tv.html`) that Caddy serves to TV user
+agents. The source files are not modified and normal browsers keep getting the originals.
+
+Run the script again after pulling upstream changes to `web/` - the TV build follows the sources.
+Known limits: some CSS can render imperfectly on Chromium 69 (the app's own `legacy.js` covers
+the main gaps); once signed in, the app reports its own errors to the server log
+(`docker compose logs tubehaus`). A boot failure of the TV sign-in page shows as a yellow bar on
+the TV screen. Fallback when a TV simply cannot run the interface: mirror your computer's screen
+to it (HDMI, or AirPlay from a Mac).
+
 ## How it works
 
 `start.html` is the whole app: it keeps the address in the TV app's storage and opens the server

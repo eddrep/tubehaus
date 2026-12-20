@@ -22,6 +22,10 @@ web/y/local.js
 # output of scripts/tv-tizen.mjs (the Samsung TV app build)
 /build/
 
+# output of scripts/tv-es5-build.mjs (the web app transpiled for old TV engines) and its toolchain
+/web/y-es5/
+/.tv-build/
+
 # your own changes to docker-compose.yml (Compose reads them on its own; git pull never touches them)
 docker-compose.override.yml
 compose.override.yaml
