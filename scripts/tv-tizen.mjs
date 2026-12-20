@@ -168,7 +168,7 @@ console.log(`packaged ${path.relative(root, wgt) || wgt}`);
 if (tvIp) {
   const hint = "check that the TV is on, in developer mode (Apps, type 12345, your computer's IP, restart the TV),\n" +
     "that the IP is right, and confirm the pairing dialog on the TV (its passphrase)";
-  const c = spawnSync(sdb, ["connect", tvIp], { encoding: "utf8", timeout: 30000 });
+  const c = spawnSync(sdb, ["connect", tvIp], { encoding: "utf8", timeout: 90000 });
   const cOut = ((c.stdout || "") + (c.stderr || "")).trim();
   if (c.error || c.status !== 0 || /error|failed/i.test(cOut)) {
     fail(`could not connect to the TV at ${tvIp}` + (cOut ? `:\n${cOut}` : ""), hint);
