@@ -22,5 +22,5 @@
 
 ## Workflow follow-up
 
-- Закоммитить изменения в форк (`origin`, ветка main) и запушить.
+- Закоммитить изменения и запушить в личный приватный репозиторий `eddrep/tubehaus-private` (публичный форк `origin` не трогаем; remote `private` уже добавлен).
 - После проверки на ТВ архивировать change (`openspec-archive-change`), чтобы спека `tizen-tv-install` перешла в `openspec/specs/`.
