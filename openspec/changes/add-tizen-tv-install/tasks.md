@@ -3,7 +3,8 @@
 ## 1. Инструменты на Mac (предварительные шаги)
 
 - [x] 1.1 Установить Tizen Studio CLI (`tizen` + `sdb`) на Mac; проверка: команды `tizen version` и `sdb version` выполняются и печатают версии
-- [ ] 1.2 Создать сертификат Samsung для телевизора в Certificate Manager (нужен аккаунт Samsung, разовый шаг); проверка: профили author и distributor для ТВ созданы и видны при пакетировании
+- [x] 1.2 Создать сертификат Samsung для телевизора в Certificate Manager (нужен аккаунт Samsung, разовый шаг); проверка: профили author и distributor для ТВ созданы и видны при пакетировании
+  - Сделано иначе и это оказалось лучше: аккаунт Samsung не понадобился. Самобычный author-сертификат через CLI (`tizen certificate` + `tizen security-profiles add -n tubehaus`, цепочка Tizen Developers CA) ТВ принял - приложение установилось и запустилось. Профиль `tubehaus` (author + distributor) виден при пакетировании, подписанный `.wgt` ставится на ТВ.
 
 ## 2. Скрипт scripts/tv-tizen.mjs
 
