@@ -130,6 +130,18 @@ new Function(poly)();
 console.log("polyfills loaded; gaps simulated: Intl.RelativeTimeFormat back?", typeof Intl.RelativeTimeFormat,
   "| Array.at back?", typeof Array.prototype.at, "| Object.hasOwn back?", typeof Object.hasOwn);
 
+// ------------------------------------------------------------------ page structure: polyfills first
+for (const [page, first] of [["auth-tv.html", "auth-boot.js"], ["index-tv.html", "entry-tv.js"]]) {
+  const html = fs.readFileSync(path.join(root, "web", "y-es5", page), "utf8");
+  const iP = html.indexOf("polyfills.js"), iF = html.indexOf(first);
+  if (iP < 0 || iF < 0 || iP > iF) {
+    console.error(`PAGE STRUCTURE FAILED: ${page} - polyfills.js missing or not before ${first}`);
+    failed = true;
+  } else {
+    console.log(`${page}: polyfills.js loads before ${first} ok`);
+  }
+}
+
 // ------------------------------------------------------------------ import the sign-in chain (auth-boot's job)
 try {
   await import(pathToFileURL(path.join(root, "web", "y-es5", "auth-page.js")).href);

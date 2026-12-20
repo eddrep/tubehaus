@@ -89,8 +89,12 @@ fs.writeFileSync(path.join(OUT, "auth-boot.js"),
   '  (document.body || document.documentElement).appendChild(d);\n' +
   '  console.error(e);\n' +
   '});\n');
-const authTv = authSrc.replace(authMod[0], '<script src="/y-es5/auth-boot.js"></script>');
-if (authTv === authSrc) fail("auth-tv.html generation did not change anything");
+const authTv0 = authSrc.replace(authMod[0], '<script src="/y-es5/auth-boot.js"></script>');
+// the polyfills must load before the boot (i18n.js needs Intl.RelativeTimeFormat on Chromium 69)
+let authTv = authTv0.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<script src="/y-es5/polyfills.js"></script>');
+if (authTv === authTv0 || authTv.indexOf("polyfills.js") > authTv.indexOf("auth-boot.js") || !authTv.includes("polyfills.js")) {
+  fail("auth-tv.html generation: polyfills.js must load before auth-boot.js");
+}
 fs.writeFileSync(path.join(OUT, "auth-tv.html"), authTv);
 
 // ------------------------------------------------------------------ 6. main page variant
