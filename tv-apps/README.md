@@ -38,6 +38,36 @@ attached for you to build:
    Project*, or `tizen package -t wgt -s <your certificate profile> -- <folder>` on the command
    line), then *Run As → Tizen Web Application* to install it on the TV.
 
+## Samsung (Tizen): build and install with the script
+
+For a repeatable install from the command line there is `scripts/tv-tizen.mjs`: it builds the same
+project the release zip contains, builds your server's address into it, packages it signed and
+installs it on your TV.
+
+Once per machine:
+
+1. Install the Tizen Studio command line tools: the *web-cli* installer for macOS from
+   [developer.tizen.org](https://developer.tizen.org/downloads/tizen-studio), then put `tizen` and
+   `sdb` on your PATH (the installer puts them in `~/tizen-studio-cli/tools/` by default).
+2. Once per TV: a Samsung certificate for it - Tizen Studio's *Certificate Manager* → a new
+   **Samsung** certificate (needs a Samsung account). Note the profile's name.
+
+Once per TV: developer mode - open Apps on the TV, type `12345` with the remote, turn **Developer
+mode** on, enter your computer's IP address and restart the TV.
+
+Then, from the repo:
+
+    node scripts/tv-tizen.mjs http://192.168.1.10:8080 -s <profile> -t <tv ip>
+
+The address is your TubeHaus, as you open it in a browser; it is built into the app, so the TV
+opens it by itself (three seconds to press a button and change it). Leave the address out to take
+it from `TUBEHAUS_URL` in `.env`. Without `-t` the script only builds and packages
+(`build/tizen/TubeHaus.wgt`). Running it again updates the app on the TV and keeps its storage.
+
+If the TV refuses the connection: it must be on and in developer mode (it lapses - type `12345`
+again), and the pairing dialog on the TV must be confirmed. If your server's IP changes, run the
+script again with the new address (or keep the IP fixed in your router).
+
 ## How it works
 
 `start.html` is the whole app: it keeps the address in the TV app's storage and opens the server
