@@ -102,6 +102,13 @@ const anchor = 'try { saved = localStorage.getItem(KEY); } catch (e) { }';
 let html = fs.readFileSync(path.join(root, "tv-apps", "start.html"), "utf8");
 if (!html.includes(anchor)) fail("tv-apps/start.html no longer has the localStorage line the address is built in after");
 html = html.replace(anchor, () => anchor + '\n  if (!saved) saved = ' + JSON.stringify(url) + ";");
+// Samsung TVs block inline <script> in sideloaded apps (the page renders, but no JS runs:
+// the address is not loaded and the remote does nothing): move the script into an external
+// app.js, which the TV executes; the rest of the page is untouched
+const script = html.match(/<script>([\s\S]*?)<\/script>/);
+if (!script) fail("tv-apps/start.html no longer has an inline <script> to move into app.js");
+fs.writeFileSync(path.join(projDir, "app.js"), script[1]);
+html = html.replace(script[0], () => '<script src="app.js"></script>');
 fs.writeFileSync(path.join(projDir, "index.html"), html);
 
 // config.xml from tv-apps/tizen/config.xml with the release version, like the workflow's sed
