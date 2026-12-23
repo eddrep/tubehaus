@@ -1,5 +1,8 @@
 ## Why TubeHaus
 
+**📊 Top watched videos**
+See your most-watched videos at a glance. The history page has a "Top watched" filter that sorts by watch frequency, and you can create a smart playlist that automatically updates with your top 50 most-watched videos. Perfect for finding that one video you always go back to.
+
 <table>
 <tr>
 <td width="50%" valign="top">
