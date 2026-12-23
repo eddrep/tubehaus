@@ -442,6 +442,10 @@ label.tr-lang { display: flex; align-items: center; gap: 8px; }
 .sub-strip a span { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub-strip .av.md { width: 56px; height: 56px; }
 .histpage { display: flex; gap: 48px; max-width: 1284px; margin: 0 auto; }
+.hist-controls { display: flex; gap: 12px; margin: 16px 0; }
+.hist-controls .pill.active { background: var(--chip-on); color: var(--chip-on-fg); }
+.count-badge { display: inline-block; background: var(--chip); color: var(--fg2); padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; margin-left: 8px; }
+[data-theme="dark"] .count-badge { background: var(--chip); color: var(--fg3); }
 .hist-main { flex: 1; min-width: 0; }
 .hist-main h2 { font-size: 16px; font-weight: 400; margin: 0 0 16px; }
 .hist-side { width: 300px; flex: none; position: sticky; top: calc(var(--mast) + 24px); align-self: flex-start; }
@@ -1046,6 +1050,9 @@ html { scrollbar-color: var(--chip-h) transparent; }
 #voice { width: 44px; height: 44px; background: var(--box); }
 #sugg { top: 52px; left: 0; right: -58px; border-radius: 20px; padding: 8px 0; }
 .sg { margin: 0 8px; padding: 4px 16px 4px 12px; height: 38px; border-radius: 12px; }
+/* TV: the focus outline stays inside the suggestion row so it does not overlap its neighbours */
+html.tv .sg:focus { outline: 3px solid #3ea6ff; outline-offset: -3px; border-radius: 12px; }
+html.tv .sg-x:focus { outline: 3px solid #3ea6ff; outline-offset: 0; border-radius: 8px; }
 .acct span { background: linear-gradient(135deg, #ff3355, #14b8a6); font-weight: 700; }
 [aria-label]:is(#voice, #bell, #acct, .sbtn, #guideBtn):hover::after { border-radius: 8px; background: #2b2d31; }
 

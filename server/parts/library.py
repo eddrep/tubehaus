@@ -226,6 +226,7 @@ def ytlib_post(path, b):
                 h["at"], h["id"] = now, vid
                 d["hist"] = [h] + [x for x in d["hist"] if x["id"] != vid]
                 d["hist"] = d["hist"][:HIST_MAX]
+                _pl_top_refresh(d)  # refresh top-watched playlists when history changes
         elif path.endswith("/yt/sub"):
             cid = str(b.get("id", ""))
             if not re.fullmatch(r"UC[\w-]{22}", cid):
@@ -283,9 +284,13 @@ def ytlib_post(path, b):
             if not re.fullmatch(r"HP[0-9a-f]{16}", pid) or pid in d["playlists"]:
                 pid = "HP" + secrets.token_hex(8)
             meta = _yt_meta(b.get("video")) if b.get("video") else None
-            d["playlists"][pid] = {"title": title, "items": [meta] if meta else [], "updated": now}
+            pl = {"title": title, "items": [meta] if meta else [], "updated": now}
             if b.get("music") is True:            # made in an app's Music tab: listed there, and in the web's (#463)
-                d["playlists"][pid]["music"] = True
+                pl["music"] = True
+            if b.get("type") == "top-watched":    # auto-updating playlist of most-watched videos
+                pl["type"] = "top-watched"
+                pl["auto"] = True
+            d["playlists"][pid] = pl
             res.update(id=pid, playlist=_pl_summary(d["playlists"][pid]))
         elif path.endswith("/yt/pl/del"):
             d["playlists"].pop(str(b.get("id")), None)
@@ -361,6 +366,7 @@ def ytlib_post(path, b):
                 if ln > 0 and not h.get("len"):
                     h["len"] = ln
                 d["hist"] = ([h] + [x for x in d["hist"] if x["id"] != vid])[:HIST_MAX]
+                _pl_top_refresh(d)  # refresh top-watched playlists when history changes
                 res.update(watched=True, pos=[pos_len, pos_len])
             else:
                 _yt_del_hist(d, vid)
@@ -369,6 +375,108 @@ def ytlib_post(path, b):
             return 404, {"error": "not found"}
         jsave(_ytlib_file(), d)
     return 200, res
+
+
+def _pl_top_refresh(d):
+    """Refresh all top-watched playlists with current top videos."""
+    top_data = _yt_top(d, {"n": 50})
+    items = top_data.get("items", [])
+    for pid, pl in d["playlists"].items():
+        if pl.get("type") == "top-watched":
+            pl["items"] = items[:50]
+            pl["updated"] = int(time.time())
+
+
+def _yt_top(d, qs):
+    """Top most-watched videos from history, with optional filters."""
+    n = min(int(qs.get("n") or 50), 200)
+    try:
+        days = float(qs.get("days") or 0)
+    except (ValueError, TypeError):
+        days = 0
+    channel = qs.get("channel", "").strip()
+    group = qs.get("group", "")
+    
+    now = time.time()
+    cutoff = now - (days * 86400) if days > 0 else 0
+    
+    # Filter history by time and channel
+    filtered = []
+    for x in d["hist"]:
+        vid = x.get("id")
+        if not vid:
+            continue
+        # Filter by time if specified
+        if days > 0 and x.get("at", 0) < cutoff:
+            continue
+        # Filter by channel if specified
+        if channel and x.get("authorId") != channel:
+            continue
+        # Exclude Shorts
+        if x.get("short"):
+            continue
+        filtered.append(x)
+    
+    # Sort by timestamp (most recent first)
+    filtered.sort(key=lambda x: -x.get("at", 0))
+    items = filtered[:n]
+    
+    # Build result
+    result_items = []
+    for x in items:
+        result_items.append({
+            "id": x.get("id", ""),
+            "title": x.get("title", ""),
+            "author": x.get("author", ""),
+            "authorId": x.get("authorId", ""),
+            "len": x.get("len", 0),
+            "published": x.get("published", 0),
+            "views": x.get("views", 0),
+            "live": x.get("live", False),
+            "at": x.get("at", 0)
+        })
+    
+    # Group by channel if requested
+    if group == "channel":
+        groups = {}
+        for item in result_items:
+            aid = item.get("authorId", "")
+            if aid not in groups:
+                groups[aid] = {"authorId": aid, "author": item.get("author", ""), "items": []}
+            groups[aid]["items"].append(item)
+        return {"groups": list(groups.values()), "total": len(result_items)}
+    
+    return {"items": result_items, "total": len(result_items)}
+
+
+def _yt_top_stats(d, qs):
+    """Aggregate watch statistics."""
+    n = min(int(qs.get("n") or 10), 50)
+    
+    # Count videos in history (excluding Shorts)
+    videos = [x for x in d["hist"] if x.get("id") and not x.get("short")]
+    
+    total_videos = len(videos)
+    
+    # Top channel by video count
+    channels = {}
+    for x in videos:
+        aid = x.get("authorId", "")
+        if aid:
+            channels[aid] = channels.get(aid, 0) + 1
+    
+    top_channel = max(channels.items(), key=lambda x: x[1]) if channels else (None, 0)
+    top_channel_name = ""
+    for x in videos:
+        if x.get("authorId") == top_channel[0]:
+            top_channel_name = x.get("author", "")
+            break
+    
+    return {
+        "totalVideos": total_videos,
+        "uniqueChannels": len(channels),
+        "topChannel": {"id": top_channel[0], "name": top_channel_name, "videos": top_channel[1]}
+    }
 
 
 def ytlib_query(path, qs):
@@ -380,9 +488,24 @@ def ytlib_query(path, qs):
     if path.endswith("/yt/pos"):
         ids = [i for i in qs.get("ids", "").split(",") if re.fullmatch(r"[\w-]{11}", i)][:200]
         return {i: d["pos"][i][:2] for i in ids if i in d["pos"]}
+    if path.endswith("/yt/top/stats"):
+        with yt_lock:
+            d = _yt_load()
+        return _yt_top_stats(d, qs)
+    if path.endswith("/yt/top"):
+        with yt_lock:
+            d = _yt_load()
+        return _yt_top(d, qs)
     if path.endswith("/yt/hist"):
         n, o, q = min(int(qs.get("n") or 40), 200), int(qs.get("o") or 0), (qs.get("q") or "").strip().lower()
         h = [x for x in d["hist"] if not q or q in (x.get("title", "") + " " + x.get("author", "")).lower()]
+        if qs.get("sort") == "frequency":
+            counts = {}
+            for x in h:
+                vid = x.get("id")
+                if vid:
+                    counts[vid] = counts.get(vid, 0) + 1
+            h = sorted(h, key=lambda x: (-counts.get(x.get("id"), 0), -x.get("at", 0)))
         return {"items": h[o:o + n], "total": len(h)}
     if path.endswith("/yt/pl"):
         pl = d["playlists"].get(qs.get("id", ""))

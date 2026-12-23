@@ -849,12 +849,17 @@ export async function importFiles(files) {
 }
 // ---------------------------------------------------------------- history
 export async function history(page, m, alive) {
-  page.innerHTML = `<div class="histpage"><div class="hist-main" data-ctx="hist"><h2>${$t("시청 기록")}</h2><div class="results"></div></div>
+  page.innerHTML = `<div class="histpage"><div class="hist-main" data-ctx="hist"><h2>${$t("시청 기록")}</h2>
+    <div class="hist-controls">
+      <button class="pill ghost top-filter" data-sort="frequency">${$t("자주 본 동영상")}</button>
+      <button class="pill ghost create-top-pl">${$t("자주 본 동영상 재생목록 만들기")}</button>
+    </div>
+    <div class="results"></div></div>
     <aside class="hist-side"><form class="hs">${icon("search")}<input placeholder="${$t("시청 기록 검색")}"></form>
       <button class="side-btn clear">${$t("{0} 모든 시청 기록 지우기", icon("trash"))}</button>
       <button class="side-btn shreset">${$t("{0} 추천 초기화", icon("shorts"))}</button></aside></div>`;
   const box = $(".results", page);
-  let off = 0, q = "";
+  let off = 0, q = "", sortMode = "";
   const groupName = (at) => {
     const d = new Date(at * 1000), now = new Date();
     const days = Math.floor((new Date(now.toDateString()) - new Date(d.toDateString())) / 86400000);
@@ -862,14 +867,16 @@ export async function history(page, m, alive) {
   };
   let lastGroup = "";
   const load = async () => {
-    const r = await lib(`hist?n=40&o=${off}&q=${encodeURIComponent(q)}`);
+    const sortParam = sortMode ? `&sort=${sortMode}` : "";
+    const r = await lib(`hist?n=40&o=${off}&q=${encodeURIComponent(q)}${sortParam}`);
     off += r.items.length;
     const html = r.items.map((h) => {
       const g = groupName(h.at);
       const v = remember([normVideo(h)])[0];
       const head = g !== lastGroup ? `<h3 class="sec">${esc(g)}</h3>` : "";
       lastGroup = g;
-      return head + card(v, "row");
+      const countBadge = h.count ? `<span class="count-badge">${h.count}x</span>` : "";
+      return head + card(v, "row").replace('</div>', `${countBadge}</div>`);
     }).join("");
     box.insertAdjacentHTML("beforeend", html);
     fillProgress(box);
@@ -878,6 +885,20 @@ export async function history(page, m, alive) {
   const restart = async () => { off = 0; lastGroup = ""; box.innerHTML = ""; while (pageCleanup.length) pageCleanup.pop()(); $$(".sentinel", page).forEach((s) => s.remove()); if (await load()) infinite(box, load); if (!box.children.length) box.innerHTML = empty("history", q ? $t("검색결과가 없어요") : $t("시청 기록이 없어요")); };
   await restart();
   $(".hs", page).onsubmit = (e) => { e.preventDefault(); q = $(".hs input", page).value.trim(); restart(); };
+  $(".top-filter", page).onclick = () => {
+    sortMode = sortMode === "frequency" ? "" : "frequency";
+    $(".top-filter", page).classList.toggle("active", sortMode === "frequency");
+    restart();
+  };
+  $(".create-top-pl", page).onclick = async () => {
+    const t = prompt($t("자주 본 동영상 재생목록 이름"));
+    if (!t || !t.trim()) return;
+    try {
+      const r = await lib("pl/new", { method: "POST", body: { title: t.trim(), type: "top-watched" } });
+      toast($t("재생목록을 만들었어요"));
+      navigate(`/playlist?list=${r.id}`);
+    } catch (e) { toast(e.message); }
+  };
   $(".clear", page).onclick = async () => {
     if (!(await confirmDialog($t("모든 기기의 시청 기록을 지울까요? (이어보기 위치도 지워져요)"), $t("지우기")))) return;
     await lib("hist/del", { method: "POST", body: { all: true } });
