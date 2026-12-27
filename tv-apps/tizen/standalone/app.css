@@ -1,0 +1,35 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #101515; color: #f3f5f2; font: 28px Arial, sans-serif; }
+header { display: flex; align-items: center; padding: 18px 4vw; background: #192222; }
+header img { width: 44px; height: 44px; margin-right: 14px; }
+main { margin: 24px 4vw; }
+h1 { margin: 0 0 20px; font-size: 40px; }
+form { display: flex; }
+input,button { padding: .48em .8em; margin: 4px; background: #233030; color: inherit; border: 2px solid #536363; border-radius: 8px; font: inherit; }
+input { flex: 1; background: #162020; }
+:focus { outline: 4px solid #72dfcb; }
+.video-card { display: flex; align-items: center; width: 100%; padding: 8px; text-align: left; }
+.video-card img { flex: 0 0 auto; width: 192px; height: 108px; object-fit: cover; background: #101515; border-radius: 4px; }
+.video-card span { margin: 0 20px; }
+#screen { display: flex; flex-direction: column; height: 60vh; background: #000; }
+body.fullscreen { overflow: hidden; }
+.fullscreen header, .fullscreen #watch > :not(#screen) { display: none; }
+.fullscreen #screen { position: fixed; top: 0; right: 0; bottom: 0; left: 0; height: auto; z-index: 1; outline: none; }
+#screen iframe { display: block; }
+iframe { width: 100%; height: 100%; border: 0; }
+#watch h1 { font-size: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#watch p { margin: 8px 0; }
+nav { margin-top: 12px; }
+
+.video-card small { display: block; color: #b6c8c4; margin-top: 6px; }
+button[aria-pressed="true"] { border-color: #72dfcb; }
+
+#videoSurface { flex: 1; min-height: 0; }
+#transport { background: #192222; padding: 14px 3%; }
+.time-row, .transport-actions { display: flex; align-items: center; }
+.time-row span { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
+#seek { -webkit-appearance: none; height: 8px; padding: 0; border: 0; background: #586969; }
+#seek::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #72dfcb; }
+#seek:focus { outline-offset: 7px; }
+.transport-actions { margin-top: 12px; }
+#seekHint { margin-left: 1em; }

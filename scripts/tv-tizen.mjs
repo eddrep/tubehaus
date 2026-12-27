@@ -19,6 +19,9 @@ Usage: node scripts/tv-tizen.mjs [options] [server address]
 
   <server address>       your TubeHaus server, e.g. http://192.168.1.10:8080
                          (or TUBEHAUS_URL from .env)
+  --standalone           build TubeHaus TV with on-device search and playback
+  --shortcut             make the original TubeHaus icon open the installed standalone app
+  --diagnostic           build the standalone diagnostic package without a server address
   -s, --profile <name>   certificate profile name for signing (Tizen Studio Certificate Manager)
   -t, --tv <ip>          install on the TV at this IP (developer mode; sdb connects to it)
   -o, --out <dir>        output directory (default: build/tizen)
@@ -33,7 +36,7 @@ function fail(msg, hint) {
 }
 
 // ------------------------------------------------------------------ arguments
-let url = null, profile = null, tvIp = null, outDir = path.join(root, "build", "tizen");
+let url = null, profile = null, tvIp = null, outDir = null, diagnostic = false, standalone = false, shortcut = false;
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -44,6 +47,9 @@ for (let i = 0; i < argv.length; i++) {
     return v;
   };
   if (a === "-h" || a === "--help") { console.log(USAGE); process.exit(0); }
+  else if (a === "--standalone") standalone = true;
+  else if (a === "--shortcut") shortcut = true;
+  else if (a === "--diagnostic") diagnostic = true;
   else if (a === "-s" || a === "--profile") profile = need(a);
   else if (a === "-t" || a === "--tv") tvIp = need(a);
   else if (a === "-o" || a === "--out") outDir = path.resolve(need(a));
@@ -52,8 +58,13 @@ for (let i = 0; i < argv.length; i++) {
   else fail(`unexpected argument ${a}`, USAGE);
 }
 
+if ([diagnostic, standalone, shortcut].filter(Boolean).length > 1) fail("choose one TV package mode");
+const local = diagnostic || standalone || shortcut;
+outDir ||= path.join(root, "build", shortcut ? "tizen-shortcut" : standalone ? "tizen-standalone" : diagnostic ? "tizen-diagnostic" : "tizen");
+if (local && url) fail("local packages do not use a server address");
+
 // ------------------------------------------------------------------ server address: argument, or TUBEHAUS_URL from .env
-if (!url) {
+if (!local && !url) {
   try {
     for (const line of fs.readFileSync(path.join(root, ".env"), "utf8").split("\n")) {
       const m = line.match(/^\s*(?:export\s+)?TUBEHAUS_URL\s*=\s*(.*)$/);
@@ -65,9 +76,9 @@ if (!url) {
     }
   } catch (e) { }
 }
-if (!url) fail("no server address",
+if (!local && !url) fail("no server address",
   "give it as the first argument (http://192.168.1.10:8080) or set TUBEHAUS_URL in .env");
-if (!/^https?:\/\/[^\s"'<>]+$/i.test(url)) fail(`not a web address: ${url}`, "expected http://host[:port]");
+if (!local && !/^https?:\/\/[^\s"'<>]+$/i.test(url)) fail(`not a web address: ${url}`, "expected http://host[:port]");
 if (!profile) fail("no certificate profile",
   "give -s <profile>: the name of the Samsung certificate profile made for your TV\n" +
   "(Tizen Studio Certificate Manager, see tv-apps/README.md)");
@@ -98,18 +109,38 @@ fs.mkdirSync(projDir, { recursive: true });
 
 // index.html from tv-apps/start.html with the address built in after the localStorage read:
 // the address saved on the TV still wins, but a first install opens the server by itself
-const anchor = 'try { saved = localStorage.getItem(KEY); } catch (e) { }';
-let html = fs.readFileSync(path.join(root, "tv-apps", "start.html"), "utf8");
-if (!html.includes(anchor)) fail("tv-apps/start.html no longer has the localStorage line the address is built in after");
-html = html.replace(anchor, () => anchor + '\n  if (!saved) saved = ' + JSON.stringify(url) + ";");
-// Samsung TVs block inline <script> in sideloaded apps (the page renders, but no JS runs:
-// the address is not loaded and the remote does nothing): move the script into an external
-// app.js, which the TV executes; the rest of the page is untouched
-const script = html.match(/<script>([\s\S]*?)<\/script>/);
-if (!script) fail("tv-apps/start.html no longer has an inline <script> to move into app.js");
-fs.writeFileSync(path.join(projDir, "app.js"), script[1]);
-html = html.replace(script[0], () => '<script src="app.js"></script>');
-fs.writeFileSync(path.join(projDir, "index.html"), html);
+if (shortcut) {
+  fs.cpSync(path.join(root, "tv-apps", "tizen", "shortcut"), projDir, { recursive: true });
+} else if (local) {
+  const source = path.join(root, "tv-apps", "tizen");
+  fs.cpSync(path.join(source, standalone ? "standalone" : "diagnostic"), projDir, { recursive: true });
+  fs.copyFileSync(path.join(source, "search-results.js"), path.join(projDir, "search-results.js"));
+  if (standalone) {
+    // Bundle shared library modules into a classic script for the packaged file: page.
+    const buildTools = path.join(root, ".tv-build");
+    const esbuild = path.join(buildTools, "node_modules", ".bin", "esbuild");
+    if (!fs.existsSync(esbuild)) {
+      const install = spawnSync("npm", ["install", "--prefix", buildTools, "--no-audit", "--no-fund", "esbuild@0.25.12"], { stdio: "inherit" });
+      if (install.status !== 0) fail("could not install esbuild for the standalone TV app");
+    }
+    const bundle = spawnSync(esbuild, [path.join(source, "standalone", "app.js"), "--bundle", "--format=iife", "--target=chrome69",
+      "--outfile=" + path.join(projDir, "app.js")], { stdio: "inherit" });
+    if (bundle.status !== 0) fail("could not bundle the standalone TV app");
+  }
+} else {
+  const anchor = 'try { saved = localStorage.getItem(KEY); } catch (e) { }';
+  let html = fs.readFileSync(path.join(root, "tv-apps", "start.html"), "utf8");
+  if (!html.includes(anchor)) fail("tv-apps/start.html no longer has the localStorage line the address is built in after");
+  html = html.replace(anchor, () => anchor + '\n  if (!saved) saved = ' + JSON.stringify(url) + ";");
+  // Samsung TVs block inline <script> in sideloaded apps (the page renders, but no JS runs:
+  // the address is not loaded and the remote does nothing): move the script into an external
+  // app.js, which the TV executes; the rest of the page is untouched
+  const script = html.match(/<script>([\s\S]*?)<\/script>/);
+  if (!script) fail("tv-apps/start.html no longer has an inline <script> to move into app.js");
+  fs.writeFileSync(path.join(projDir, "app.js"), script[1]);
+  html = html.replace(script[0], () => '<script src="app.js"></script>');
+  fs.writeFileSync(path.join(projDir, "index.html"), html);
+}
 
 // config.xml from tv-apps/tizen/config.xml with the release version, like the workflow's sed
 const cm = fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8").match(/^## v(\d+(?:\.\d+)*)/m);
@@ -117,6 +148,24 @@ if (!cm) fail("no version like '## v2.10.0' at the top of CHANGELOG.md");
 const version = cm[1];
 let xml = fs.readFileSync(path.join(root, "tv-apps", "tizen", "config.xml"), "utf8");
 xml = xml.replace(/ version="[^"]*" viewmodes/, () => ` version="${version}" viewmodes`);
+if (shortcut) {
+  xml = xml.replace('<tizen:profile', '<tizen:privilege name="http://tizen.org/privilege/application.launch"/>\n    <tizen:profile');
+}
+if (diagnostic) {
+  xml = xml.replace("THausTV001", "THausProbe").replace('package="THausTV001"', 'package="THausProbe"')
+    .replace('THausProbe.TubeHaus', 'THausProbe.Diagnostic')
+    .replace('https://github.com/biolend83/tubehaus"', 'https://github.com/biolend83/tubehaus/diagnostic"')
+    .replace('<name>TubeHaus</name>', '<name>TubeHaus Diagnostic</name>')
+    .replace('<tizen:profile', '<tizen:privilege name="http://tizen.org/privilege/application.launch"/>\n    <tizen:content-security-policy>script-src \'self\' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com</tizen:content-security-policy>\n    <tizen:profile')
+    .replace("<!-- the start page opens your own server, wherever it is -->", "<!-- diagnostic starts from local resources -->");
+}
+if (standalone) {
+  xml = xml.replaceAll("THausTV001", "THausLocal")
+    .replace('id="https://github.com/biolend83/tubehaus"', 'id="https://github.com/eddrep/tubehaus/tv"')
+    .replace('<name>TubeHaus</name>', '<name>TubeHaus TV</name>')
+    .replace('required_version="3.0"', 'required_version="5.5"')
+    .replace('<!-- the start page opens your own server, wherever it is -->', '<!-- Search and player UI are packaged on the TV. -->');
+}
 fs.writeFileSync(path.join(projDir, "config.xml"), xml);
 
 // icon.png, 117x117 like the workflow; sips is built into macOS
@@ -147,14 +196,15 @@ if (!profilesXml.includes(`"${profile}"`)) {
     (known.length ? `\nprofiles on this machine: ${known.join(", ")}` : "\nno certificate profiles on this machine yet"));
 }
 const pkg = spawnSync(tizen, ["package", "-t", "wgt", "-s", profile, "-o", outDir, "--", projDir],
-  { encoding: "utf8", timeout: 300000 });
+  { encoding: "utf8", timeout: 300000, stdio: process.stdin.isTTY ? "inherit" : "pipe" });
 const pkgOut = ((pkg.stdout || "") + (pkg.stderr || "")).trim();
 if (/Not found tizen (author )?signature/.test(pkgOut)) {
   try { fs.rmSync(path.join(outDir, widgetName + ".wgt"), { force: true }); } catch (e) { }
   fail(`certificate profile "${profile}" did not sign the package`,
     "recreate it in Tizen Studio Certificate Manager (a Samsung certificate for your TV, see tv-apps/README.md)");
 }
-if (pkg.status !== 0) fail("tizen package failed:\n" + pkgOut);
+if (pkg.status !== 0) fail("tizen package failed:\n" + pkgOut,
+  "If Tizen requests a certificate password, run this command in an interactive terminal.");
 let wgt = path.join(outDir, widgetName + ".wgt");
 if (!fs.existsSync(wgt)) {
   // some tizen versions put the .wgt somewhere under -o; take the newest one there
@@ -168,6 +218,17 @@ if (!fs.existsSync(wgt)) {
   })(outDir);
   if (!found.length) fail("tizen package reported success but no .wgt appeared");
   wgt = found.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+}
+const entries = spawnSync("unzip", ["-Z1", wgt], { encoding: "utf8" });
+const signed = (entries.stdout || "").split(/\r?\n/);
+if (entries.status !== 0 || !signed.includes("author-signature.xml") || !signed.includes("signature1.xml")) {
+  fail("package is missing Tizen signatures", "Check the certificate profile and sign the package again.");
+}
+// Samsung's on-device installer splits a widget filename containing spaces.
+if (standalone || diagnostic) {
+  const installPath = path.join(outDir, standalone ? "TubeHausTV.wgt" : "TubeHausDiagnostic.wgt");
+  if (wgt !== installPath) fs.renameSync(wgt, installPath);
+  wgt = installPath;
 }
 console.log(`packaged ${path.relative(root, wgt) || wgt}`);
 
@@ -200,7 +261,7 @@ if (tvIp) {
   } else {
     console.log("installed on the TV");
   }
-  console.log(`open TubeHaus in the TV's apps list; it opens ${url} by itself`);
+  console.log(shortcut ? "the TubeHaus icon opens TubeHaus TV" : standalone ? "open TubeHaus TV in the TV apps list" : diagnostic ? "open TubeHaus Diagnostic in the TV apps list" : `open TubeHaus in the TV's apps list; it opens ${url} by itself`);
 } else {
   console.log(`package ready; install it with sdb, or run again with -t <tv ip> to install it`);
 }

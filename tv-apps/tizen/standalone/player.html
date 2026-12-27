@@ -1,0 +1,60 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Плеер TubeHaus</title><style>html,body,#player{margin:0;width:100%;height:100%;border:0;background:#000}</style></head>
+<body><div id="player"></div><script>
+'use strict';
+var player;
+function reportQuality() {
+  report('quality', typeof player.getPlaybackQuality === 'function' ? player.getPlaybackQuality() : '');
+}
+var params = new URLSearchParams(location.hash.slice(1));
+var id = params.get('id');
+function report(type, value) { parent.postMessage({ type: type, value: value }, '*'); }
+var reportedLive = false;
+var start = Number(params.get('start')) || 0;
+function reportPosition(force) {
+  if (!player || !player.getPlayerState || !player.getVideoData) return;
+  var state = player.getPlayerState(), data = player.getVideoData();
+  if ([0, 1, 2].indexOf(state) < 0 || !data || data.video_id !== id) return;
+  if (data.isLive) {
+    if (!reportedLive) report('live');
+    reportedLive = true;
+    return;
+  }
+  var duration = player.getDuration();
+  var position = state === 0 ? duration : player.getCurrentTime();
+  if (duration > 0 && position >= 0) report('position', { t: Math.floor(position), len: Math.floor(duration), force: force });
+}
+function onYouTubeIframeAPIReady() {
+  if (!/^[\w-]{11}$/.test(id || '')) { report('error', 'Некорректный ID'); return; }
+  player = new YT.Player('player', {
+    width: '100%', height: '100%', videoId: id,
+    playerVars: { start: start, origin: location.origin, widget_referrer: 'https://thauslocal.tubehaus', playsinline: 1, controls: 0, rel: 0 },
+    events: {
+      onReady: function () { report('ready'); reportQuality(); setInterval(function () { reportPosition(false); }, 1000); player.playVideo(); },
+      onPlaybackQualityChange: reportQuality,
+      onStateChange: function (e) { report('state', e.data); if (e.data === 1) reportQuality(); reportPosition(e.data === 0 || e.data === 2); },
+      onError: function (e) { report('error', 'Ошибка YouTube ' + e.data); },
+      onAutoplayBlocked: function () { report('blocked'); }
+    }
+  });
+}
+window.addEventListener('message', function (e) {
+  if (e.source !== parent || !player || !player.getPlayerState) return;
+  if (e.origin !== 'null' && e.origin !== 'file://') return;
+  if (e.data && typeof e.data === 'object' && Number.isFinite(e.data.seekTo)) {
+    var data = player.getVideoData(), duration = player.getDuration();
+    if (data && data.video_id === id && !data.isLive && duration > 0) {
+      player.seekTo(Math.max(0, Math.min(duration, e.data.seekTo)), true);
+    }
+    return;
+  }
+  switch (e.data) {
+    case 'toggle':
+      if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
+      break;
+    case 'rewind': player.seekTo(Math.max(0, player.getCurrentTime() - 30), true); break;
+    case 'forward': player.seekTo(Math.min(player.getDuration(), player.getCurrentTime() + 30), true); break;
+  }
+});
+document.addEventListener('keydown', function (e) { if (e.keyCode === 10009) report('back'); });
+</script><script src="https://www.youtube.com/iframe_api" onerror="report('error','Не удалось загрузить плеер YouTube')"></script></body></html>

@@ -1,0 +1,10 @@
+<Project Sdk="Tizen.NET.Sdk/1.1.9">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>tizen50</TargetFramework>
+    <TizenNetPackageVersion>6.0.0.14995</TizenNetPackageVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="player.html" LogicalName="TubeHaus.Player" />
+  </ItemGroup>
+</Project>

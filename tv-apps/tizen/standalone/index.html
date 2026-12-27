@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TubeHaus TV</title><link rel="stylesheet" href="app.css"></head>
+<body>
+<header><img src="icon.png" alt=""><strong>TubeHaus</strong></header>
+<main id="catalog">
+  <h1>Поиск видео</h1>
+  <form id="search"><input id="query" type="text" aria-label="Поиск видео" placeholder="Название видео или канала" autocomplete="off"><button>Найти</button></form>
+  <nav aria-label="Библиотека"><button id="library" aria-pressed="false">История</button><button id="private" aria-pressed="false">Инкогнито: выкл.</button><button id="settings" aria-controls="playerSettings" aria-expanded="false">Настройки</button></nav>
+  <section id="playerSettings" hidden><button id="externalPlayer" aria-pressed="false">Показывать кнопку «Качество в YouTube»: выкл.</button></section>
+  <p id="notice" role="status"></p><div id="results"></div>
+  <section id="history" hidden><h2>История просмотра</h2><div id="historyItems"></div><button id="more" hidden>Показать ещё</button></section>
+</main>
+<main id="watch" hidden>
+  <h1 id="title"></h1><div id="screen" tabindex="0" aria-label="Видеоплеер. OK — шкала времени">
+    <div id="videoSurface"></div>
+    <div id="transport" hidden>
+      <div class="time-row"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="0" value="0" aria-label="Позиция видео" disabled><span id="duration">—</span></div>
+      <div class="transport-actions"><button id="transportPlay">Воспроизвести</button><span id="seekHint"></span></div>
+    </div>
+  </div>
+  <nav aria-label="Управление плеером"><button id="toggle">Воспроизвести</button><button id="expand" aria-controls="screen">На весь экран</button><button id="manualQuality" hidden>Качество в YouTube</button><button id="rewind">−30 с</button><button id="forward">+30 с</button><button id="back">Назад к поиску</button></nav>
+  <p id="quality">Качество: авто</p>
+  <p id="status" role="status"></p>
+</main>
+<script src="search-results.js"></script><script src="app.js"></script></body></html>

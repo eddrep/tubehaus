@@ -68,6 +68,64 @@ If the TV refuses the connection: it must be on and in developer mode (it lapses
 again), and the pairing dialog on the TV must be confirmed. If your server's IP changes, run the
 script again with the new address (or keep the IP fixed in your router).
 
+## Samsung (Tizen) standalone playback
+
+On the UE55TU8000UXRU, open **TubeHaus TV**, type a title, select **Найти**, then press OK on a result. The official embedded YouTube player opens inside TubeHaus. The controls below the video support play/pause, seeking by 30 seconds, and returning to the search results. The TV needs internet access to YouTube. Search results include a thumbnail for each video. The quality indicator below the player shows the current resolution when the embed reports it. YouTube adjusts playback quality automatically.
+
+Select **На весь экран** for fullscreen playback. With the video focused, press OK to open the timeline. Left and Right move the preview by 10 seconds. OK applies the seek and Back cancels it. Down focuses play/pause and Up returns to the timeline. Live streams have no seek bar.
+
+For manual resolution selection, enable **Показывать кнопку «Качество в YouTube»** under **Настройки**. Selecting that button during playback opens the YouTube TV web player. Choose the guest option if prompted, then open the player's quality settings.
+
+Select **История** to reopen a previously watched video at the saved position. TubeHaus stores history and positions in the TV app's local library. Finished videos start from the beginning. Turn on **Инкогнито** before opening a video to skip local history and resume points for that viewing. Live streams have no saved position.
+
+    node scripts/tv-tizen.mjs --standalone -s <profile> -t <tv ip>
+
+To make the existing **TubeHaus** icon launch the installed **TubeHaus TV** app, install the shortcut after the standalone package. It updates the original server launcher's package in place and opens the standalone app with its existing local history.
+
+    node scripts/tv-tizen.mjs --shortcut -s <profile> -t <tv ip>
+
+The standalone widget has its own app ID `THausLocal.TubeHaus`. The catalog UI and player page are bundled in the signed WGT. A worker uses the Samsung Tizen Sockets Extension to serve that one page over the TV's loopback interface on an OS-assigned port. The WebView supplies its real HTTP origin to YouTube. Both the worker and the player close with the app. This version supports search and in-app playback on the tested TV.
+
+## Samsung (Tizen): standalone diagnostic
+
+The experimental diagnostic package starts from local resources and checks the TV's WebView,
+network access to the video catalog, and playback from a supplied direct HTTPS media URL.
+It does not require a TubeHaus account or server address. It has a separate application ID
+so the existing TV client can stay installed.
+
+    node scripts/tv-tizen.mjs --diagnostic -s <profile> -t <tv ip>
+
+If Tizen asks for the certificate password, run the command in an interactive terminal.
+Without `-t`, it builds and signs the diagnostic package in `build/tizen-diagnostic/`.
+Open TubeHaus Diagnostic on the TV and try the search and metadata buttons, then play an
+available video. The screen logs network errors, playback events and the device's user agent.
+
+To test the official YouTube player, enter a video ID and select **Открыть плеер YouTube**.
+The screen reports player readiness, playback events and YouTube error codes. On the UE55TU8000
+the packaged `file:` page returned error 153; loading the same player from a real web origin
+on the LAN allowed playback. A regular direct HTTPS MP4 also played past one minute.
+
+To search and play without the TubeHaus server, enter a title in **Поиск** and select **Найти видео**. The first result receives focus. Use Up or Down to select a title and OK to open it in YouTube. On the UE55TU8000UXRU the query `Me at the zoo jawed` returned 11 results while the configured Mac server was unreachable. The first result was the original video, `jNQXAC9IVRw`. The viewer confirmed that pressing OK played that video in YouTube.
+
+To test playback in the installed YouTube app, enter a video ID and select **Смотреть в приложении YouTube**. The diagnostic sends a Tizen application control with the watch URL and video ID to the TV's YouTube app. On the UE55TU8000UXRU, the TV reported that YouTube came to the foreground, and the viewer confirmed that the selected spacewalk video (`XeKkdAy-v3c`) played.
+
+### Native WebView probe
+
+The **TubeHaus Native Probe** TPK opens an ElmSharp window and checks whether the firmware can initialize Chromium. If initialization succeeds, it loads the bundled player HTML using the registered Tizen application ID as its HTTPS base. On the UE55TU8000UXRU running Tizen 5.5, Chromium returned zero before the HTML could load. The diagnostic screen reports that condition. Back exits the probe.
+
+From the repository root, with .NET 8, Tizen Studio CLI, an existing certificate profile and a connected TV, run the following commands. Set `profile` and `serial` to the signing profile and the serial shown by `sdb devices`.
+
+```sh
+project=tv-apps/tizen-native-probe
+package=org.tubehaus.nativeprobe-1.0.0.tpk
+out="$PWD/build/tizen-native-probe"
+dotnet build "$project/TubeHausProbe.csproj" -c Release
+mkdir -p "$out"
+tizen package -t tpk -s "$profile" -o "$out" -- "$PWD/$project/bin/Release/tizen50/$package"
+tizen install -s "$serial" -n "$package" -- "$out"
+tizen run -s "$serial" -p org.tubehaus.nativeprobe
+```
+
 ## Old Samsung TVs (Tizen 5.5: Chromium 69 webviews)
 
 The web app's code needs Chromium 80+ (the `?.` / `??` syntax); the old TV webviews (Tizen 5.5,

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
+<title>TubeHaus Native Probe</title>
+<style>body{background:#161616;color:white;font:28px sans-serif;margin:2vh 4vw}button,input{padding:.35em;font:inherit}button:focus,input:focus{outline:4px solid gold}#player{width:80vw;height:65vh;border:0}</style></head>
+<body><h1>TubeHaus Native Probe</h1><label>ID видео <input id="vid" maxlength="11" value="jNQXAC9IVRw"></label>
+<button id="play" disabled>Воспроизвести</button> <button id="seek" disabled>+30 секунд</button><p id="status" role="status">Загрузка YouTube…</p><div id="player"></div>
+<script>
+'use strict';
+var player, play = document.getElementById('play'), seek = document.getElementById('seek');
+function statusText(text) { document.getElementById('status').textContent = text; }
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('player', { width: 960, height: 540, videoId: 'jNQXAC9IVRw',
+    playerVars: { origin: new URL(document.baseURI).origin, playsinline: 1 },
+    events: {
+      onReady: function () { statusText('Готов к просмотру'); play.disabled = false; play.focus(); },
+      onError: function (e) { statusText('Ошибка YouTube ' + e.data); seek.disabled = true; },
+      onStateChange: function (e) { seek.disabled = e.data !== 1 && e.data !== 2; statusText('Состояние ' + e.data + ', позиция ' + Math.floor(player.getCurrentTime()) + ' с'); }
+    }
+  });
+}
+play.onclick = function () { var id=document.getElementById('vid').value.trim(); if (/^[\w-]{11}$/.test(id)) player.loadVideoById(id); else statusText('Нужен ID из 11 символов'); };
+seek.onclick = function () { player.seekTo(player.getCurrentTime() + 30, true); };
+</script><script src="https://www.youtube.com/iframe_api" onerror="statusText('Ошибка загрузки API')"></script></body></html>
